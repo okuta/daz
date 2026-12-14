@@ -2,6 +2,7 @@
 
 #if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 1)
 #define DAZ_HAS_SSE
+#define FLUSH_MASK ((1u << 6) | (1u << 15))
 #include <xmmintrin.h>
 #endif
 
@@ -69,7 +70,33 @@ static PyObject* unset_ftz(PyObject* self, PyObject* unused)
   return Py_None;
 }
 
+/* Save only the flush controls. Changes to rounding and exception flags
+   made inside the block must survive its exit. */
+static PyObject* save_mode(PyObject* self, PyObject* unused)
+{
+#ifdef DAZ_HAS_SSE
+  return PyLong_FromUnsignedLong(_mm_getcsr() & FLUSH_MASK);
+#else
+  PyErr_SetString(PyExc_NotImplementedError,
+                  "this build cannot control subnormal handling");
+  return NULL;
+#endif
+}
+
+static PyObject* restore_mode(PyObject* self, PyObject* saved)
+{
+  unsigned long bits = PyLong_AsUnsignedLong(saved);
+  if (PyErr_Occurred())
+    return NULL;
+#ifdef DAZ_HAS_SSE
+  _mm_setcsr((_mm_getcsr() & ~FLUSH_MASK) | (bits & FLUSH_MASK));
+#endif
+  Py_RETURN_NONE;
+}
+
 static PyMethodDef methods[] = {
+  {"_save_mode", save_mode, METH_NOARGS, 0},
+  {"_restore_mode", restore_mode, METH_O, 0},
   {"set_ftz", set_ftz, METH_NOARGS, 0},
   {"set_daz", set_daz, METH_NOARGS, 0},
   {"get_ftz", get_ftz, METH_NOARGS, 0},
