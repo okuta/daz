@@ -1,3 +1,5 @@
+import sys
+
 import numpy as np
 import pytest
 
@@ -6,6 +8,22 @@ import daz
 
 def modes():
     return daz.get_daz(), daz.get_ftz()
+
+
+def test_flush_denormal():
+    normal = sys.float_info.min
+    subnormal = normal / 2
+    daz.set_flush_denormal(True)
+    assert modes() == (True, True)
+    assert subnormal * 2 == 0
+    result = normal / 2
+
+    # Check the stored value after disabling DAZ, which affects comparisons.
+    daz.set_flush_denormal(False)
+    assert modes() == (False, False)
+    assert result == 0
+    assert subnormal * 2 == normal
+    assert normal / 2 == subnormal
 
 
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])
@@ -54,4 +72,10 @@ def test_legacy_api():
     assert modes() == (True, True)
     daz.unset_ftz()
     daz.unset_daz()
+    assert modes() == (False, False)
+
+
+def test_invalid_mode_leaves_state_unchanged():
+    with pytest.raises(TypeError):
+        daz.set_flush_denormal(None)
     assert modes() == (False, False)

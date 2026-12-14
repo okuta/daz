@@ -5,6 +5,11 @@ import threading
 from daz import _core
 
 
+def set_flush_denormal(enabled: bool) -> None:
+    """Enable or disable subnormal input and result flushing on this thread."""
+    _core._exchange_mode(enabled, enabled)
+
+
 class _SavedModes(threading.local):
     def __init__(self):
         self.stack = []

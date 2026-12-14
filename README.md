@@ -28,6 +28,8 @@ In python, especially [NumPy](https://numpy.org/) functions show a measurable be
 
 Use `with DAZ():` to flush subnormal inputs and results on the calling
 thread. Both settings are restored on exit, even if an exception is raised.
+For a persistent change, call `daz.set_flush_denormal(True)` to flush
+subnormals or `daz.set_flush_denormal(False)` to preserve them.
 
 On ARM64 (including Apple Silicon), the default mode links DAZ and FTZ.
 Changing either affects both, and requesting different values in a
