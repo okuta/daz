@@ -1,3 +1,6 @@
+#if defined(__aarch64__) || defined(_M_ARM64)
+#include "_arm64.h"
+#else
 #include <Python.h>
 #include <xmmintrin.h>
 
@@ -37,11 +40,18 @@ static PyObject* unset_ftz(void)
   return Py_None;
 }
 
+static PyObject* uses_shared_fz(PyObject* self, PyObject* args)
+{
+  Py_RETURN_FALSE;
+}
+#endif
+
 static PyMethodDef methods[] = {
   {"set_ftz", (PyCFunction)set_ftz, METH_NOARGS, 0},
   {"set_daz", (PyCFunction)set_daz, METH_NOARGS, 0},
   {"unset_ftz", (PyCFunction)unset_ftz, METH_NOARGS, 0},
   {"unset_daz", (PyCFunction)unset_daz, METH_NOARGS, 0},
+  {"_uses_shared_fz", uses_shared_fz, METH_NOARGS, 0},
   {NULL, NULL, 0, NULL}
 };
 

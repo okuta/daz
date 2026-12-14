@@ -13,3 +13,8 @@ import daz
 daz.set_ftz()
 daz.set_daz()
 ```
+
+On x86, DAZ (inputs) and FTZ (results) are independent. In the default
+ARM64 mode (including Apple Silicon), changing either affects both.
+To preserve subnormal values on both platforms, call `daz.unset_daz()`
+and `daz.unset_ftz()` on the thread performing the calculation.
