@@ -45,10 +45,12 @@ class TestDaz(unittest.TestCase):
 
 class TestDazWithNumPy(unittest.TestCase):
 
+    dtype = np.float64
+
     def setUp(self):
         self.scale = 2
-        self.normal = np.full((3,), sys.float_info.min)
-        self.denormal = np.full((3,), sys.float_info.min) / self.scale
+        self.normal = np.full(3, np.finfo(self.dtype).tiny, dtype=self.dtype)
+        self.denormal = self.normal / self.scale
 
     def check_normal(self):
         np.testing.assert_equal(self.normal, self.denormal * self.scale)
@@ -62,7 +64,9 @@ class TestDazWithNumPy(unittest.TestCase):
         np.testing.assert_equal(self.normal / self.scale, 0)
         np.testing.assert_equal(self.denormal * self.scale, 0)
         np.testing.assert_equal(self.denormal, 0)
+        result = self.normal / self.scale
         daz.unset_daz()
+        np.testing.assert_equal(result, self.denormal)
         self.check_normal()
 
     def test_ftz(self):
@@ -72,3 +76,37 @@ class TestDazWithNumPy(unittest.TestCase):
         assert np.all(self.denormal != 0)
         daz.unset_ftz()
         self.check_normal()
+
+
+class TestDazWithNumPyFloat32(TestDazWithNumPy):
+
+    dtype = np.float32
+
+
+class TestIndependentControls(unittest.TestCase):
+
+    def test_daz_preserves_stored_result(self):
+        normal = sys.float_info.min
+        subnormal = normal / 2
+        daz.set_daz()
+        result = normal / 2
+        daz.unset_daz()
+        assert result == subnormal
+
+    def test_mixed_context(self):
+        for flags in [(True, False), (False, True)]:
+            with daz.DAZ(*flags) as active:
+                assert active == (daz.get_daz(), daz.get_ftz()) == flags
+                with daz.DAZ():
+                    assert daz.get_daz() and daz.get_ftz()
+                assert (daz.get_daz(), daz.get_ftz()) == flags
+            assert not daz.get_daz() and not daz.get_ftz()
+
+    def test_unset_preserves_other_flag(self):
+        daz.set_daz()
+        daz.set_ftz()
+        daz.unset_ftz()
+        assert daz.get_daz() and not daz.get_ftz()
+        daz.set_ftz()
+        daz.unset_daz()
+        assert daz.get_ftz() and not daz.get_daz()

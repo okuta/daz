@@ -1,40 +1,48 @@
+from __future__ import annotations
 
-import daz._core as daz_core
+import threading
+
+from daz import _core
+
+
+class _SavedModes(threading.local):
+    def __init__(self):
+        self.stack = []
+
 
 class DAZ:
+    """Temporarily flush subnormal inputs and results on the calling thread."""
+
     def __init__(self, daz: bool = True, ftz: bool = True) -> None:
-        self.daz: bool = daz
-        self.ftz: bool = ftz
-        self._prev_daz: bool = False
-        self._prev_ftz: bool = False
+        self.daz = daz
+        self.ftz = ftz
+        self._saved = _SavedModes()
 
     @staticmethod
     def set_daz(daz: bool | None = True) -> bool:
-        """sets 'Denormals-Are-Zero'-flag and return previous value"""
-        prev = daz_core.get_daz()
+        """Return the previous input mode and optionally change it."""
+        prev = _core.get_daz()
         if daz is not None:
-            if daz is True:
-                daz_core.set_daz()
+            if daz:
+                _core.set_daz()
             else:
-                daz_core.unset_daz()
+                _core.unset_daz()
         return prev
 
     @staticmethod
     def set_ftz(ftz: bool | None = True) -> bool:
-        """sets 'Flush-To-Zero'-flag and return previous value"""
-        prev = daz_core.get_ftz()
+        """Return the previous result mode and optionally change it."""
+        prev = _core.get_ftz()
         if ftz is not None:
-            if ftz is True:
-                daz_core.set_ftz()
+            if ftz:
+                _core.set_ftz()
             else:
-                daz_core.unset_ftz()
+                _core.unset_ftz()
         return prev
 
     def __enter__(self) -> tuple[bool, bool]:
-        self._prev_daz = DAZ.set_daz(self.daz)
-        self._prev_ftz = DAZ.set_ftz(self.ftz)
+        self._saved.stack.append(_core._exchange_mode(self.daz, self.ftz))
         return self.daz, self.ftz
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
-        DAZ.set_daz(self._prev_daz)
-        DAZ.set_ftz(self._prev_ftz)
+        _core._restore_mode(self._saved.stack.pop())

@@ -26,6 +26,14 @@ In python, especially [NumPy](https://numpy.org/) functions show a measurable be
 
 # Usage
 
+Use `with DAZ():` to flush subnormal inputs and results on the calling
+thread. Both settings are restored on exit, even if an exception is raised.
+
+On ARM64 (including Apple Silicon), the default mode links DAZ and FTZ.
+Changing either affects both, and requesting different values in a
+context raises `NotImplementedError`. Independent controls are available
+on x86 and when ARM64 alternate handling is already enabled.
+
 basic functional use:
 ```python
 import daz
@@ -55,7 +63,7 @@ with DAZ():
     # daz and ftz set True
     pass
 
-with DAZ(False, True):
+with DAZ(False, True):  # requires independent controls
     # daz unset, but ftz set True
     pass
 ```
