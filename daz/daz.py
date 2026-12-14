@@ -9,41 +9,45 @@ class _SavedModes(threading.local):
         self.stack = []
 
 
+def _modes() -> typing.Tuple[bool, bool]:
+    return daz_core.get_daz(), daz_core.get_ftz()
+
+
+def _validate(daz: bool, ftz: bool) -> None:
+    if not isinstance(daz, bool) or not isinstance(ftz, bool):
+        raise TypeError('daz and ftz must be bools')
+
+
+def _apply(daz: bool, ftz: bool) -> None:
+    if daz:
+        daz_core.set_daz()
+    else:
+        daz_core.unset_daz()
+    if ftz:
+        daz_core.set_ftz()
+    else:
+        daz_core.unset_ftz()
+
+
 class DAZ:
-    def __init__(self, daz: bool = True, ftz: bool = True) -> None:
-        self.daz: bool = daz
-        self.ftz: bool = ftz
+    """Temporarily set both subnormal controls on the calling thread."""
+
+    def __init__(self, *, daz: bool = True, ftz: bool = True) -> None:
+        _validate(daz, ftz)
+        self.daz = daz
+        self.ftz = ftz
         self._saved = _SavedModes()
 
-    @staticmethod
-    def set_daz(daz: typing.Optional[bool] = True) -> bool:
-        """sets 'Denormals-Are-Zero'-flag and return previous value"""
-        prev = daz_core.get_daz()
-        if daz is not None:
-            if daz is True:
-                daz_core.set_daz()
-            else:
-                daz_core.unset_daz()
-        return prev
-
-    @staticmethod
-    def set_ftz(ftz: typing.Optional[bool] = True) -> bool:
-        """sets 'Flush-To-Zero'-flag and return previous value"""
-        prev = daz_core.get_ftz()
-        if ftz is not None:
-            if ftz is True:
-                daz_core.set_ftz()
-            else:
-                daz_core.unset_ftz()
-        return prev
-
     def __enter__(self) -> typing.Tuple[bool, bool]:
-        """Return the effective (DAZ, FTZ) settings on the calling thread."""
-        self._saved.stack.append((daz_core.get_daz(), daz_core.get_ftz()))
+        """Return (DAZ, FTZ) once both requested settings are active."""
+        requested = self.daz, self.ftz
+        _validate(*requested)
+        self._saved.stack.append(daz_core._save_mode())
         try:
-            DAZ.set_daz(self.daz)
-            DAZ.set_ftz(self.ftz)
-            return daz_core.get_daz(), daz_core.get_ftz()
+            _apply(*requested)
+            if _modes() != requested:
+                raise NotImplementedError('requested DAZ/FTZ mode unavailable')
+            return requested
         except BaseException:
             # Python only calls __exit__ after __enter__ succeeds.
             self._restore()
@@ -53,6 +57,4 @@ class DAZ:
         self._restore()
 
     def _restore(self) -> None:
-        daz, ftz = self._saved.stack.pop()
-        DAZ.set_daz(daz)
-        DAZ.set_ftz(ftz)
+        daz_core._restore_mode(self._saved.stack.pop())

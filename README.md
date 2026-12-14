@@ -37,25 +37,22 @@ daz.get_ftz()
 daz.get_daz()
 ```
 
-alternative 1:
-```python
-from daz import DAZ
-# prev_daz: bool = DAZ.set_daz(daz: bool | None = True)
-# prev_ftz: bool = DAZ.set_ftz(ftz: bool | None = True)
-prev_daz = DAZ.set_daz(True)
-prev_ftz = DAZ.set_ftz()
-```
+Use `DAZ` for temporary changes on the calling thread. It restores both
+settings on exit, including when an exception leaves the block.
 
-alternative 2:
 ```python
 from daz import DAZ
 
-# DAZ(daz: bool = True, ftz: bool = True)
 with DAZ():
-    # daz and ftz set True
+    # Flush subnormal inputs and results.
     pass
 
-with DAZ(False, True):
-    # daz unset, but ftz set True
+with DAZ(daz=False, ftz=False):
+    # Preserve subnormal inputs and results.
     pass
 ```
+
+Both options are keyword-only booleans and default to `True`. For example,
+`DAZ(daz=False, ftz=True)` flushes only results on x86. If the build cannot
+save the controls or apply the requested settings, entering the context
+raises `NotImplementedError`. Keep `await` and `yield` outside the block.

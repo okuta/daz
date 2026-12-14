@@ -38,6 +38,33 @@ def test_mixed_settings():
     assert modes() == (False, False)
 
 
+def test_keyword_only_controls():
+    with pytest.raises(TypeError):
+        daz.DAZ(False)
+    with daz.DAZ(daz=False, ftz=False) as active:
+        assert active == modes() == (False, False)
+
+
+@pytest.mark.parametrize('value', [1, None, 'False'])
+def test_invalid_settings_leave_flags_unchanged(value):
+    with pytest.raises(TypeError):
+        daz.DAZ(ftz=value)
+    flush = daz.DAZ()
+    flush.daz = value
+    with pytest.raises(TypeError):
+        with flush:
+            pytest.fail('entered with invalid settings')
+    assert modes() == (False, False)
+
+
+def test_unavailable_setting_rolls_back(monkeypatch):
+    monkeypatch.setattr(daz._core, 'set_ftz', daz.unset_ftz)
+    with pytest.raises(NotImplementedError):
+        with daz.DAZ():
+            pytest.fail('entered without FTZ')
+    assert modes() == (False, False)
+
+
 def test_failed_entry_restores_both_settings(monkeypatch):
     def fail():
         raise RuntimeError('cannot enable FTZ')
@@ -47,6 +74,21 @@ def test_failed_entry_restores_both_settings(monkeypatch):
         with daz.DAZ():
             pytest.fail('entered a partially configured context')
     assert modes() == (False, False)
+
+
+def test_failed_setter_is_not_needed_to_restore_settings(monkeypatch):
+    daz.set_ftz()
+    previous = modes()
+
+    def fail():
+        daz.unset_ftz()
+        raise RuntimeError('FTZ changed before failure')
+
+    monkeypatch.setattr(daz._core, 'set_ftz', fail)
+    with pytest.raises(RuntimeError, match='changed before failure'):
+        with daz.DAZ():
+            pytest.fail('entered a partially configured context')
+    assert modes() == previous
 
 
 def test_same_context_in_two_threads():
